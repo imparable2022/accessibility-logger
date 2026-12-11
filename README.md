@@ -6,8 +6,8 @@ Fork del [proyecto original de Davide Bove](https://github.com/Dbof/accessibilit
 
 - **Una o varias apps:** cambios de foco y ventana. Se pueden sumar activaciones y desplazamientos. La opción «Incluir nombres de controles» añade texto, descripción e identificadores cuando Android los entrega.
 - **Todas las apps:** intenta registrar todos los tipos de eventos de accesibilidad que Android entregue. En los eventos de foco, activación y desplazamiento incluye nombres e identificadores disponibles de controles no sensibles. Pide confirmación antes de empezar. El registrador se excluye a sí mismo.
-- Los eventos de edición y notificación que Android entregue se registran sin su contenido. No guarda texto de campos editables, contraseñas ni nodos marcados sensibles. Una etiqueta no editable todavía puede contener datos privados: usá datos ficticios.
-- No pide acceso a notificaciones ni captura palabras pronunciadas por TalkBack en esta versión. Si el foco no se puede comprobar en la ventana actual, marca `not_confirmed`.
+- Los eventos de edición y los avisos del canal de accesibilidad se registran sin su contenido. No guarda texto de campos editables, contraseñas ni nodos marcados sensibles. Una etiqueta no editable todavía puede contener datos privados: usá datos ficticios.
+- El contenido de notificaciones usa una opción y permiso separados, descriptos abajo. El APK no captura palabras pronunciadas por TalkBack. Si el foco no se puede comprobar en la ventana actual, marca `not_confirmed`.
 - La sesión comienza al pulsar Iniciar, termina al pulsar Detener o a los diez minutos, y no se reanuda sola. El servicio guarda las líneas en Logcat; detener la captura no borra líneas anteriores del dispositivo. No se comparte nada automáticamente.
 
 ## Compilar
@@ -35,3 +35,11 @@ Abrí primero Accessibility Logger en el teléfono. Con Node.js 18+ y ADB en el 
 - Prueba del lector con eventos simulados: `node tests/talkback-reader.test.mjs`.
 
 Desde la versión 0.2.1, el botón «Ayuda para leer gestos y voz de TalkBack» explica cómo habilitar el registro manualmente, si la opción está disponible. El APK no conoce el estado de ese ajuste. El lector de la PC confirma si detectó diagnósticos al cerrar una prueba. Si no detecta ninguno pese a ver cambios de foco, indica cómo revisar el ajuste sin afirmar que está apagado.
+
+## Capturar texto de notificaciones (versión 0.2.2)
+
+1. Activá «Incluir título y texto de las notificaciones» y, en el botón contiguo, concedé acceso a notificaciones de Android.
+2. Seleccioná la app que publicará la notificación (o todas), iniciá la captura y enviá una notificación de prueba. Buscá el evento `notification_posted` con `title` y `text` en Logcat. El lector de Windows devuelve los eventos del paquete que le indicás.
+3. Al detener, no se graban más notificaciones; no se consulta el historial ni se envía nada por Internet. El permiso puede revocarse en Ajustes.
+
+Se guarda el contenido que Android permite leer, no se intenta recuperar contenido oculto por el sistema. Se omiten notificaciones marcadas como secretas y textos que parecen credenciales. El aviso para activar el registro detallado de TalkBack se muestra una vez al abrir la versión actualizada y sigue disponible como botón de ayuda.

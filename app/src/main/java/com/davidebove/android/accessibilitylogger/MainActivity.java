@@ -22,7 +22,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
     private final Set<String> selected = new LinkedHashSet<>();
-    private CheckBox all, labels, interactions;
+    private CheckBox all, labels, interactions, notifications;
     private TextView status, summary;
     private Button picker;
     private final Runnable refresh = new Runnable() {
@@ -58,6 +58,8 @@ public class MainActivity extends Activity {
         body.addView(summary);
         labels = check(body, "Incluir nombres de controles (solo con datos de prueba)");
         interactions = check(body, "Incluir activaciones y desplazamientos");
+        notifications = check(body, "Incluir título y texto de las notificaciones");
+        button(body, "Abrir permiso de acceso a notificaciones", this::openNotificationSettings);
         all.setOnCheckedChangeListener((b, checked) -> {
             picker.setEnabled(!checked);
             labels.setEnabled(!checked);
@@ -75,6 +77,7 @@ public class MainActivity extends Activity {
             all.setChecked(saved.getBoolean("all"));
             labels.setChecked(!all.isChecked() && saved.getBoolean("labels"));
             interactions.setChecked(saved.getBoolean("interactions"));
+            notifications.setChecked(saved.getBoolean("notifications"));
             summary.setText(selected.size() + " aplicaciones seleccionadas");
         }
     }
@@ -85,11 +88,17 @@ public class MainActivity extends Activity {
         out.putBoolean("all", all.isChecked());
         out.putBoolean("labels", labels.isChecked());
         out.putBoolean("interactions", interactions.isChecked());
+        out.putBoolean("notifications", notifications.isChecked());
     }
 
     @Override protected void onResume() {
         super.onResume();
         refresh.run();
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        if (!prefs.getBoolean("talkback_hint_shown", false)) {
+            prefs.edit().putBoolean("talkback_hint_shown", true).apply();
+            showTalkBackHelp();
+        }
     }
 
     @Override protected void onPause() {
@@ -109,9 +118,15 @@ public class MainActivity extends Activity {
             explain("Activá Accessibility Logger en los ajustes de accesibilidad. No desactives TalkBack.");
         } else if (!all.isChecked() && selected.isEmpty()) {
             explain("Elegí una o varias aplicaciones, o activá el modo de todas las apps.");
-        } else if (all.isChecked() || labels.isChecked()) {
+        } else if (notifications.isChecked() && !NotificationCaptureService.connected()) {
+            new AlertDialog.Builder(this).setTitle("Falta el permiso de notificaciones")
+                    .setMessage("Permití el acceso en Android y volvé a iniciar la captura, "
+                            + "o desmarcá la opción para capturar sin notificaciones.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Abrir permiso", (d, w) -> openNotificationSettings()).show();
+        } else if (all.isChecked() || labels.isChecked() || notifications.isChecked()) {
             new AlertDialog.Builder(this).setTitle("Las etiquetas pueden incluir datos privados")
-                    .setMessage("Los nombres y textos visibles de controles pueden incluir datos privados. Cerrá las apps con información real antes de iniciar una prueba global. Nada se envía automáticamente.")
+                    .setMessage("El registro puede incluir texto privado de controles o notificaciones. Usá datos de prueba y no compartas registros sin revisarlos. Nada se envía automáticamente.")
                     .setNegativeButton("Cancelar", null).setPositiveButton("Iniciar", (d, w) -> start()).show();
         } else {
             start();
@@ -120,8 +135,17 @@ public class MainActivity extends Activity {
 
     private void start() {
         if (LoggerService.active == null) { showState(); return; }
-        LoggerService.active.start(selected, all.isChecked(), labels.isChecked(), interactions.isChecked());
+        if (notifications.isChecked() && !NotificationCaptureService.connected()) {
+            explain("El permiso de notificaciones no está activo.");
+            return;
+        }
+        LoggerService.active.start(selected, all.isChecked(), labels.isChecked(), interactions.isChecked(),
+                notifications.isChecked());
         showState();
+    }
+
+    private void openNotificationSettings() {
+        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
     }
 
     private void showTalkBackHelp() {

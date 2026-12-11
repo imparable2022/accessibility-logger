@@ -45,11 +45,11 @@ public class LoggerService extends AccessibilityService {
 
     boolean recording() { return session != null; }
 
-    void start(Set<String> packages, boolean all, boolean labels, boolean interactions) {
+    void start(Set<String> packages, boolean all, boolean labels, boolean interactions, boolean notifications) {
         if (!all && packages.isEmpty()) throw new IllegalArgumentException("No apps selected");
         stop("restarted");
         session = new CaptureSession(UUID.randomUUID().toString(),
-                SystemClock.elapsedRealtime() + DURATION, packages, all, labels, interactions);
+                SystemClock.elapsedRealtime() + DURATION, packages, all, labels, interactions, notifications);
         sequence = 0;
         lastFocusInScope = false;
         configure();
@@ -133,12 +133,46 @@ public class LoggerService extends AccessibilityService {
         }
     }
 
+    boolean canRecordNotification(String pkg) {
+        if (session == null) return false;
+        if (session.expired(SystemClock.elapsedRealtime())) { stop("timeout"); return false; }
+        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+        if (keyguard == null || keyguard.isKeyguardLocked()) { stop("locked"); return false; }
+        return session.permitsNotification(pkg, getPackageName());
+    }
+
+    void recordNotification(String pkg, long postTime, CharSequence title, CharSequence text,
+                            boolean secret) {
+        if (!canRecordNotification(pkg)) return;
+        try {
+            JSONObject record = baseRecord("notification_posted");
+            record.put("package", pkg).put("posted_at_ms", postTime);
+            String safeTitle = NotificationText.clip(title, 120);
+            String safeText = NotificationText.clip(text, 300);
+            if (secret || NotificationText.looksLikeCredential(
+                    title == null ? "" : title.toString(), text == null ? "" : text.toString())) {
+                record.put("redacted", true);
+            } else {
+                if (!safeTitle.isEmpty()) record.put("title", safeTitle);
+                if (!safeText.isEmpty()) record.put("text", safeText);
+                if (safeTitle.isEmpty() && safeText.isEmpty()) record.put("state", "content_unavailable");
+            }
+            Log.i(TAG, record.toString());
+        } catch (JSONException ignored) {
+            // Do not emit unstructured content.
+        }
+    }
+
+    private JSONObject baseRecord(String kind) throws JSONException {
+        return new JSONObject().put("schema", 1).put("session", session.id)
+                .put("sequence", ++sequence).put("kind", kind)
+                .put("time_ms", System.currentTimeMillis())
+                .put("elapsed_ms", SystemClock.elapsedRealtime());
+    }
+
     private void emit(String kind, String pkg, AccessibilityNodeInfo node, String state) {
         try {
-            JSONObject record = new JSONObject();
-            record.put("schema", 1).put("session", session.id).put("sequence", ++sequence)
-                    .put("kind", kind).put("time_ms", System.currentTimeMillis())
-                    .put("elapsed_ms", SystemClock.elapsedRealtime());
+            JSONObject record = baseRecord(kind);
             if (!pkg.isEmpty()) record.put("package", pkg);
             if (state != null) record.put("state", state);
             if (node != null) {
