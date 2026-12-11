@@ -23,3 +23,13 @@ JDK 17 o 21, Android SDK 36 y Gradle Wrapper incluido. Windows: `gradlew.bat :ap
 5. Cambiá a una app no seleccionada y verificá que su paquete y contenido no aparezcan. Detené la captura y comprobá que los nuevos gestos no agreguen eventos a esa sesión. Podés deshabilitar el servicio cuando termines.
 
 Los registros son JSON por línea con versión de esquema, sesión y secuencia. Para saber dónde estaba el foco en el último evento, buscá el último `current_focus` de la captura en marcha. No es una consulta bajo demanda ni una confirmación de lo que se escuchó. La prueba unitaria del alcance puede ejecutarse con JDK: compilá `CaptureSession.java` y `tests/CaptureSessionTest.java` juntos y ejecutá la clase de prueba.
+
+## Leer diagnósticos de TalkBack desde la PC (experimental)
+
+Si tu TalkBack ya tiene el registro detallado activo y emite los mensajes de la versión pública 16.2, el lector añade gestos reconocidos y texto enviado al sintetizador al flujo de foco de la sesión. No activa ni cambia ajustes de TalkBack. Tampoco necesita otro APK.
+
+Abrí primero Accessibility Logger en el teléfono. Con Node.js 18+ y ADB en el PATH de Windows, ejecutá `node tools/talkback-log.mjs paquete.de.la.app` (reemplazá el argumento por el paquete real a probar). Opcionalmente agregá el identificador ADB del equipo y, después, el paquete de TalkBack si es distinto al predeterminado. Esperá «Listo», iniciá una nueva captura en Accessibility Logger y navegá en la app indicada. El lector muestra JSON por la salida estándar y no guarda ni envía archivos por cuenta propia. Con dispositivos múltiples especificá el serial.
+
+- Incluye diagnósticos solo entre Inicio y Detener (o fin automático), solo del proceso de TalkBack identificado al arrancar y mientras el último foco confirmado sea de la app indicada y no esté marcado como sensible. Si reiniciás TalkBack, reiniciá el lector. El flujo de foco sigue aunque no aparezcan diagnósticos.
+- Los tiempos ordenan eventos cercanos, pero no prueban qué gesto causó cada cambio de foco ni qué parte del anuncio se escuchó. El filtro de foco no garantiza que cada frase pertenezca a esa app: hacé la prueba con datos ficticios y sin pantallas privadas. Un conteo de cero al detener no distingue registro desactivado de una versión que no publica esas líneas.
+- Prueba del lector con eventos simulados: `node tests/talkback-reader.test.mjs`.
