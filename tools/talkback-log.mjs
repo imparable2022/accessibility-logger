@@ -36,7 +36,17 @@ const records = createInterface({ input: child.stdout, crlfDelay: Infinity });
 const ready = setTimeout(() => console.error('Listo: iniciá una captura nueva en Accessibility Logger.'), 1100);
 records.on('line', line => {
   const record = consume(line);
-  if (record) process.stdout.write(JSON.stringify(record) + '\n');
+  if (!record) return;
+  process.stdout.write(JSON.stringify(record) + '\n');
+  if (record.kind === 'capture_stopped') {
+    if (record.talkback_diagnostics === 'detected') {
+      console.error(`Diagnóstico de TalkBack detectado: ${record.talkback_gestures} gestos y ${record.talkback_speech_fragments} fragmentos de voz.`);
+    } else if (record.confirmed_focus_events > 0) {
+      console.error('No se detectaron diagnósticos de TalkBack. No significa necesariamente que estén apagados. En TalkBack, revisá Ajustes para desarrolladores > Nivel de registro > Detallado (Verbose), si aparece.');
+    } else {
+      console.error('No se confirmó foco en la app seleccionada. Hacé unos deslizamientos y repetí la prueba antes de comprobar el registro de TalkBack.');
+    }
+  }
 });
 child.on('error', err => { console.error(err.message); process.exitCode = 1; });
 child.on('close', code => { clearTimeout(ready); if (code) process.exitCode = code; });

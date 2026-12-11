@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
         body.addView(status);
         button(body, "Abrir ajustes de accesibilidad", () ->
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        button(body, "Ayuda para leer gestos y voz de TalkBack", this::showTalkBackHelp);
         all = check(body, "Todas las apps (todos los eventos de accesibilidad)");
         picker = button(body, "Elegir aplicaciones", this::chooseApps);
         summary = new TextView(this);
@@ -121,6 +122,21 @@ public class MainActivity extends Activity {
         if (LoggerService.active == null) { showState(); return; }
         LoggerService.active.start(selected, all.isChecked(), labels.isChecked(), interactions.isChecked());
         showState();
+    }
+
+    private void showTalkBackHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("Registro detallado de TalkBack")
+                .setMessage("Este APK no puede leer ni cambiar el ajuste de TalkBack. "
+                        + "Para incluir gestos y texto de voz, abrí los ajustes de TalkBack, buscá "
+                        + "Ajustes para desarrolladores y, si aparece Nivel de registro, elegí "
+                        + "Detallado (Verbose). Después iniciá una captura con el lector de la PC. "
+                        + "Si no aparece esa opción, podés seguir registrando el foco. "
+                        + "Desactivá el registro detallado al terminar la prueba.")
+                .setNegativeButton("Cerrar", null)
+                .setPositiveButton("Abrir ajustes de accesibilidad", (d, w) ->
+                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .show();
     }
 
     private void explain(String msg) {

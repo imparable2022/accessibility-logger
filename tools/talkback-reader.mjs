@@ -1,6 +1,6 @@
 // Parser de los diagnósticos vistos en el snapshot público de TalkBack 16.2.
 export function createTalkBackReader({ appPackage, talkBackPid, loggerPid, afterSeconds = 0 }) {
-  let session, expiresAt = 0, scope = false, lastSequence = 0, gestures = 0, speech = 0;
+  let session, expiresAt = 0, scope = false, lastSequence = 0, gestures = 0, speech = 0, confirmedFocus = 0;
   return function consume(line) {
     const row = /^(\d+(?:\.\d+)?)\s+(\d+)\s+\d+\s+[A-Z]\s+(\S+?)\s*:\s?(.*)$/.exec(line);
     if (!row || Number(row[1]) < afterSeconds) return null;
@@ -15,7 +15,7 @@ export function createTalkBackReader({ appPackage, talkBackPid, loggerPid, after
           !Number.isSafeInteger(item.sequence)) return null;
       if (item.kind === "capture_started") {
         session = item.session; expiresAt = logcatTime + 600; scope = false; lastSequence = item.sequence;
-        gestures = 0; speech = 0;
+        gestures = 0; speech = 0; confirmedFocus = 0;
         return { ...source, source: "logger", ...item };
       }
       if (!session || item.session !== session || item.sequence <= lastSequence) return null;
@@ -23,13 +23,15 @@ export function createTalkBackReader({ appPackage, talkBackPid, loggerPid, after
       if (item.kind === "capture_stopped") {
         session = undefined; scope = false;
         return { ...source, source: "logger", ...item, talkback_gestures: gestures,
-          talkback_speech_fragments: speech };
+          talkback_speech_fragments: speech, confirmed_focus_events: confirmedFocus,
+          talkback_diagnostics: gestures || speech ? "detected" : "not_observed" };
       }
       if (item.kind === "focus_gained" || item.kind === "focus_cleared" ||
           item.kind === "window_changed" || item.redacted) scope = false;
       if (item.kind === "current_focus") {
         scope = item.package === appPackage && !!item.class && !item.redacted &&
           item.state !== "not_confirmed";
+        if (scope) confirmedFocus++;
       }
       if (item.package !== appPackage) return null;
       return { ...source, source: "logger", ...item };
